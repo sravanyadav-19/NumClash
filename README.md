@@ -9,7 +9,7 @@ One careless number and you push past it forever.
 Simple enough to explain in a sentence, tense enough that the last few points
 always come down to nerve.
 
-> **Play it here:** `LIVE_URL_TO_BE_ADDED`
+> **Play it here:** `https://numclash-free.vercel.app/`
 > <!-- Replace the line above with your deployed URL, e.g.
 >     > **Play it here:** [numclash.vercel.app](https://numclash.vercel.app) -->
 
@@ -136,7 +136,7 @@ Plays well on any modern browser. No installation, no account, no download.
 
 ### Developer
 
-Built and designed by **Sravan Yadav**.
+Built and designed by **Kata Sravan Yadav**.
 
 - Portfolio — [sravan.inovitaz.in](https://sravan.inovitaz.in/)
-- GitHub profile — [sravanyadav-19.github.io/profile](https://sravanyadav-19.github.io/profile/)
+- Profile — [sravanyadav-19.github.io/profile](https://sravanyadav-19.github.io/profile/)
