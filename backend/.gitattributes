@@ -1,0 +1,13 @@
+# Normalise line endings so Windows and Linux checkouts agree.
+# Keeps every text file LF in the repo, avoiding the
+# "LF will be replaced by CRLF" warnings on Windows.
+* text=auto eol=lf
+
+# Lockfiles must stay byte-identical (npm verifies hashes).
+package-lock.json text eol=lf -diff
+
+# Binaries
+*.png binary
+*.jpg binary
+*.ico binary
+*.webp binary

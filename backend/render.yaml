@@ -1,0 +1,21 @@
+# Render Blueprint — optional. You can also create the service in the dashboard.
+services:
+  - type: web
+    name: numclash-backend
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 20.18.0
+      # Set this to your Vercel URL(s) after the frontend is deployed.
+      # Comma separated and prefix wildcards are supported, e.g.
+      #   https://numclash.vercel.app,https://numclash-*.vercel.app
+      - key: CORS_ORIGIN
+        sync: false
+      # Rooms are lost on restart on the free plan (single instance, sleeps).
+      - key: ROOM_INACTIVITY_MS
+        value: 1800000
