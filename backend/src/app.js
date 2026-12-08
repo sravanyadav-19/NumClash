@@ -9,6 +9,7 @@ import { Server as SocketServer } from 'socket.io';
 import { PREDEFINED_TARGETS, MAX_SELECTION, MIN_PLAYERS } from './engine/index.js';
 
 import { DISCONNECTION_POLICY, config, parseCorsOrigin } from './config.js';
+import { ProbabilityEngine } from './probability/probabilityEngine.js';
 import { RoomManager } from './rooms/RoomManager.js';
 import { registerSocketHandlers } from './sockets/handlers.js';
 
@@ -21,6 +22,19 @@ export function createApp(options = {}) {
   const httpServer = createServer(app);
 
   const rooms = options.rooms ?? new RoomManager(options.roomOptions);
+
+  /**
+   * Win Probability engine. One instance per server: it holds no game state,
+   * only per-room version counters and the last private result per player.
+   */
+  const probability =
+    options.probability ??
+    (config.probabilityEnabled
+      ? new ProbabilityEngine({
+          simulations: config.probabilitySimulations,
+          alpha: config.probabilityAlpha,
+        })
+      : null);
 
   // Supports one origin, a comma-separated list, or prefix wildcards.
   const corsOrigin = parseCorsOrigin();
@@ -42,6 +56,8 @@ export function createApp(options = {}) {
       uptime: Math.round(process.uptime()),
       rooms: rooms.store.size,
       sockets: io.engine?.clientsCount ?? 0,
+      // Aggregates only: counts, timings and pool state. Never per-player values.
+      probability: probability ? probability.snapshotStats() : { enabled: false },
       timestamp: new Date().toISOString(),
     });
   });
@@ -52,6 +68,8 @@ export function createApp(options = {}) {
       minPlayers: MIN_PLAYERS,
       maxSelection: MAX_SELECTION,
       disconnectionPolicy: DISCONNECTION_POLICY,
+      probabilityEnabled: Boolean(probability),
+      probabilitySimulations: probability ? probability.simulations : 0,
       roomInactivityMs: config.roomInactivityMs,
       // Echoed (not secret) so a misconfigured deploy is diagnosable.
       corsOrigin: typeof corsOrigin === 'function' ? 'custom-list' : corsOrigin,
@@ -81,7 +99,7 @@ export function createApp(options = {}) {
     });
   }
 
-  registerSocketHandlers(io, rooms);
+  registerSocketHandlers(io, rooms, { probability });
 
   return { app, httpServer, io, rooms };
 }

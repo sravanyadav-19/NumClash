@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 
 import Button from '../components/ui/Button.jsx';
 import Card from '../components/ui/Card.jsx';
+import WinProbabilityPanel from '../components/probability/WinProbabilityPanel.jsx';
 import Celebration from '../components/Celebration.jsx';
 import MoveHistory, { MoveHistoryHeader } from '../components/MoveHistory.jsx';
 import { formatNumber, initialsOf, playerColor } from '../lib/format.js';
@@ -11,6 +12,7 @@ import { formatNumber, initialsOf, playerColor } from '../lib/format.js';
  * Shown to every client in online mode (including the non-winners).
  */
 export default function Winner({
+  probability = null,
   game,
   isLocal,
   viewerId = null,
@@ -138,6 +140,21 @@ export default function Winner({
           </div>
         </Card>
       </motion.div>
+
+      {probability && (
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
+          className="relative mt-4"
+        >
+          <WinProbabilityPanel
+            status={probability.status}
+            payload={probability.payload}
+            error={probability.error}
+          />
+        </motion.div>
+      )}
     </div>
   );
 }

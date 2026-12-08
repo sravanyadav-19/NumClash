@@ -8,7 +8,8 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
-    "test": "node --test test/ src/engine/game.test.js"
+    "test": "node --test --test-timeout=20000 src/engine/game.test.js && node --test --test-timeout=20000 test/probability.test.js && node --test --test-timeout=20000 test/probabilityPrivacy.test.js && node --test --test-timeout=30000 test/online.test.js && node --test --test-timeout=60000 test/matrix.test.js",
+    "bench": "node bench/probability.bench.mjs"
   },
   "dependencies": {
     "cors": "^2.8.5",

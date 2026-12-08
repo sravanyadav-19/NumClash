@@ -108,8 +108,71 @@ screen at the same moment. Works across phones, tablets and desktops.
   and a layout that works from the smallest screen up.
 - **Drop out, come back** — if someone loses connection, their seat, score and
   turn are held for them. Returning restores the game exactly where it was.
+- **Your own win probability** — a private, live estimate of how likely you are
+  to win, updated after every move and visible only to you.
 - **No accounts, no sign-up, no tracking** — a display name is all you ever
   share.
+
+---
+
+## Your win probability
+
+During a game you can see an estimate of **your own chance of winning**, shown as
+a percentage to one decimal place. It recalculates after every move — including
+your opponents' moves, because their choices change your odds just as much as
+yours do.
+
+The figure moves as the game develops. A value of `49.4%` next to `+1.5 pp` means
+your chance rose by 1.5 **percentage points** since the previous move — not that
+it grew by 1.5 percent of itself. That distinction is why the panel says `pp`.
+
+### Where the number comes from
+
+Two independent models are run every time, then averaged with equal weight:
+
+| Model | What it assumes |
+| --- | --- |
+| **Random simulation** | Every player picks a legal number at random. Ten thousand full matches are played out to see who wins most often. |
+| **Strategic behavior** | Every player keeps choosing the numbers they have actually favoured so far in this game. Another ten thousand matches are played out. |
+
+The two results are then blended 50/50. Because the random model ignores
+personality and the strategic model depends on it, a player with no history yet
+sits near 50% and the figure sharpens as real choices accumulate.
+
+### How much to trust it
+
+The panel reports how much evidence the strategic half has:
+
+| Moves observed for you | What the panel says |
+| --- | --- |
+| 0–2 | Very limited data |
+| 3–5 | Limited data |
+| 6–14 | Developing pattern |
+| 15+ | More behavioral data |
+
+These labels describe **quantity of observations only**. They are not a claim
+that the game has worked out how you think — a player who changes tactics on
+purpose will not be predicted, and a few early moves say very little.
+
+The estimate is a simulation, not a guarantee. It does not decide the winner;
+the exact-target rule does.
+
+### It is private
+
+Only you see your own figure. It is never included in the shared game state, the
+player list, the move history, or anything broadcast to the room — the server
+sends each estimate down a separate private channel addressed to one player's
+connection. Other players cannot see your number, and cannot request it.
+
+If a calculation ever fails, the panel keeps the last figure it had and says so
+rather than inventing a new one. Once the game ends, the panel freezes and shows
+the actual result.
+
+### In a local game
+
+The same panel appears when you pass one device around, computed in the browser
+from the same code the server uses. Since everyone shares the screen, there is no
+secret to keep — the number updates on every move just as it does online.
 
 ---
 

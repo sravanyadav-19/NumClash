@@ -8,6 +8,7 @@ import Button from './components/ui/Button.jsx';
 import ConnectionBadge from './components/ConnectionBadge.jsx';
 import { useLocalGame } from './hooks/useLocalGame.js';
 import { useOnlineGame } from './hooks/useOnlineGame.js';
+import { useWinProbability } from './hooks/useWinProbability.js';
 import Landing from './screens/Landing.jsx';
 import HowToPlay from './screens/HowToPlay.jsx';
 import Setup from './screens/Setup.jsx';
@@ -40,6 +41,31 @@ export default function App() {
   const online = useOnlineGame();
 
   const isLocal = mode === 'local';
+
+  /**
+   * Win Probability, per mode.
+   *
+   * Online figures arrive only on this socket's private channel; local figures
+   * are computed in-browser from the same core the server uses. Both are gated
+   * on the viewer's own player id, so a panel can never render someone else's
+   * estimate.
+   */
+  const localPlayerId = local.state?.players?.[0]?.playerId ?? null;
+  const localProbability = useWinProbability({
+    mode: 'local',
+    game: local.state,
+    playerId: localPlayerId,
+    connected: true,
+  });
+
+  const onlineProbability = useWinProbability({
+    mode: 'online',
+    socket: online.socket,
+    game: online.game,
+    playerId: online.session?.playerId ?? null,
+    stateVersion: online.game?.turnRevision,
+    connected: online.connection === 'connected',
+  });
 
   /* ------------------------------------------------------------------ */
   /* mode-independent navigation                                         */
@@ -219,6 +245,7 @@ export default function App() {
                 onDismissNotice={online.clearNotice}
                 busy={online.busy}
                 isHost={isLocal ? true : online.isHost}
+                probability={isLocal ? localProbability : onlineProbability}
               />
             </motion.div>
           )}
@@ -233,6 +260,7 @@ export default function App() {
                 onPlayAgain={isLocal ? localReplay : onlineReplay}
                 onReturnToMenu={goHome}
                 busy={online.busy}
+                probability={isLocal ? localProbability : onlineProbability}
                 replayLabel={isLocal ? 'Play Again' : 'Play next round'}
                 replayHint="Waiting for the host to start another round…"
               />

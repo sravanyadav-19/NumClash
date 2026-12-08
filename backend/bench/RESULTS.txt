@@ -1,0 +1,40 @@
+
+=== Win Probability benchmark ===
+node v20.20.2 · linux/x64 · 2 cores
+
+Per-calculation cost (10k+10k simulations, both models, worst of 3 runs)
+target  players  sims/model  total sims   compute ms   cpu ms   µs/sim
+------  -------  ----------  ----------   ----------   ------   ------
+   100        2        1000        2000         6.04     21.5     3.02
+   100        2        5000       10000        21.59    24.18    2.159
+   100        2       10000       20000        42.39    46.32     2.12
+   100        3        1000        2000         4.48     4.55    2.239
+   100        3        5000       10000        22.05    26.48    2.205
+   100        3       10000       20000        43.02    45.34    2.151
+   100        5        1000        2000         4.65     4.89    2.326
+   100        5        5000       10000        22.49    22.76    2.249
+   100        5       10000       20000        45.51    46.21    2.275
+  1000        2        1000        2000        39.25    40.67   19.625
+  1000        2        5000       10000       194.02   214.57   19.402
+  1000        2       10000       20000       390.63   416.24   19.532
+  1000        3        1000        2000        39.31     39.4   19.656
+  1000        3        5000       10000       193.93   230.84   19.393
+  1000        3       10000       20000       392.42    396.4   19.621
+  1000        5        1000        2000         41.3    41.58   20.651
+  1000        5        5000       10000       207.06   214.39   20.706
+  1000        5       10000       20000        411.3   417.18   20.565
+
+Concurrent rooms (20 rooms, 2–5 players each, target 1000, 10k/model)
+  wall 9786.67 ms · cpu 9796.67 ms · 70 private payloads built · pool {"size":1,"busy":0,"queued":0,"jobsCompleted":21,"failures":0,"maxQueueDepth":19}
+
+Event-loop responsiveness during one inline 10k/model calculation (5 players, target 1000)
+  max timer delay 438.59 ms across 1 ticks of 20 ms
+
+Worker pool vs inline (10k/model, 5 players, target 1000)
+  inline (main thread): compute 506.71 ms · event-loop max delay 438.59 ms
+  worker pool         : wall 482.14 ms · event-loop max delay 6.52 ms
+  pool                : {"size":1,"busy":0,"queued":0,"jobsCompleted":3,"failures":0,"maxQueueDepth":1}
+  stale results       : 4 discarded, 1 published, 0 deduped
+
+Memory
+  rss +2.06 MB · heapUsed +0.5 MB over 10 calculations

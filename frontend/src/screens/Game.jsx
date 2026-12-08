@@ -10,6 +10,7 @@ import PlayerRoster from '../components/PlayerRoster.jsx';
 import MoveHistory, { MoveHistoryHeader } from '../components/MoveHistory.jsx';
 import TurnBanner from '../components/TurnBanner.jsx';
 import ConnectionBadge from '../components/ConnectionBadge.jsx';
+import WinProbabilityPanel from '../components/probability/WinProbabilityPanel.jsx';
 import { playerColor } from '../lib/format.js';
 
 /**
@@ -34,6 +35,7 @@ export default function Game({
   onDismissNotice,
   busy,
   isHost,
+  probability = null,
 }) {
   const [pending, setPending] = useState(null);
 
@@ -133,6 +135,14 @@ export default function Game({
 
       {/* ----------------------------- aside ---------------------------- */}
       <div className="space-y-4">
+        {probability && (
+          <WinProbabilityPanel
+            status={probability.status}
+            payload={probability.payload}
+            error={probability.error}
+          />
+        )}
+
         <Card>
           <div className="flex items-center justify-between">
             <span className="label">Players · turn order</span>

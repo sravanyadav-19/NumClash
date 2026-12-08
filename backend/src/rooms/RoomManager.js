@@ -103,7 +103,15 @@ export class RoomManager {
     }
   }
 
-  /** Bind a socket to a seat; newest socket wins (reconnect after tab close). */
+  /**
+   * Bind a socket to a seat.
+   *
+   * `seat.socketId` stays the *primary* socket (newest wins, which is what
+   * reconnect-after-tab-close needs), but every live socket is tracked so a
+   * player with the game open in two tabs receives their own private events in
+   * both. All of them belong to the same authenticated player, so no privacy
+   * boundary is crossed.
+   */
   bindSocket(room, playerId, socketId) {
     const seat = room.sessions.get(playerId);
     if (!seat) return null;
@@ -113,16 +121,37 @@ export class RoomManager {
     }
     seat.socketId = socketId;
     seat.lastSeen = this.now();
+    if (!(seat.socketIds instanceof Set)) seat.socketIds = new Set();
+    seat.socketIds.add(socketId);
     this.socketIndex.set(socketId, { code: room.code, playerId });
 
     room.game = setPlayerConnection(room.game, playerId, true);
     return seat;
   }
 
+  /**
+   * Every socket id currently authenticated as this player in this room.
+   * Used by the private probability channel; never by public broadcasts.
+   */
+  socketIdsFor(room, playerId) {
+    const seat = room.sessions.get(playerId);
+    if (!seat) return [];
+    const ids = new Set();
+    if (seat.socketIds instanceof Set) {
+      for (const id of seat.socketIds) ids.add(id);
+    }
+    if (seat.socketId) ids.add(seat.socketId);
+    return [...ids];
+  }
+
   unbindSocket(socketId) {
     const membership = this.socketIndex.get(socketId);
     if (!membership) return null;
     this.socketIndex.delete(socketId);
+
+    const room = this.store.get(membership.code);
+    const seat = room?.sessions?.get(membership.playerId);
+    if (seat?.socketIds instanceof Set) seat.socketIds.delete(socketId);
     return membership;
   }
 

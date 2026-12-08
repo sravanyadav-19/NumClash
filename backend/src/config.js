@@ -25,6 +25,18 @@ export const config = {
   /** Hard ceiling on concurrent rooms — a resource guard, not a game rule. */
   maxRooms: int(process.env.MAX_ROOMS, 5000),
 
+  /**
+   * Win Probability feature.
+   *
+   * Simulations are per model (random and strategic), so a value of 10000 means
+   * 20,000 simulated matches per accepted move. The default is the specified
+   * 10,000 and it is never silently reduced: lowering it is an explicit
+   * configuration choice, visible at /api/config.
+   */
+  probabilityEnabled: (process.env.PROBABILITY_ENABLED ?? 'true') !== 'false',
+  probabilitySimulations: int(process.env.PROBABILITY_SIMULATIONS, 10_000),
+  probabilityAlpha: Number.parseFloat(process.env.PROBABILITY_ALPHA ?? '1') || 1,
+
   /** Socket.IO ping settings, tuned so a dropped tab is detected quickly. */
   pingIntervalMs: int(process.env.PING_INTERVAL_MS, 20000),
   pingTimeoutMs: int(process.env.PING_TIMEOUT_MS, 25000),

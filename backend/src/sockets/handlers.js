@@ -1,6 +1,7 @@
-import { ERROR, isGameError, toPublicState } from '../engine/index.js';
+import { ERROR, STATUS, GameError, isGameError, toPublicState } from '../engine/index.js';
 
 import { DISCONNECTION_POLICY } from '../config.js';
+import { isValidPayload } from '../probability/probabilityValidator.js';
 
 /**
  * Socket.IO event wiring.
@@ -14,9 +15,102 @@ import { DISCONNECTION_POLICY } from '../config.js';
  *
  * Every acknowledgment has the shape { ok: true, ... } | { ok: false, code, message }.
  */
-export function registerSocketHandlers(io, rooms) {
+export function registerSocketHandlers(io, rooms, options = {}) {
   const broadcastRoom = (room) => {
     io.to(room.code).emit('room:state', rooms.snapshot(room));
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* Win Probability — private delivery                                  */
+  /*                                                                     */
+  /* Privacy rules enforced here, not in the UI:                         */
+  /*  · a payload is addressed to a socket id looked up server-side from */
+  /*    the room's own session table — a client id is never trusted;     */
+  /*  · the request handler derives the requester from socket.data,      */
+  /*    which is written only when a seat is bound to that socket;       */
+  /*  · every payload is validated before it is emitted.                 */
+  /* ------------------------------------------------------------------ */
+  const probability = options.probability ?? null;
+
+  /** All sockets currently holding this player's seat in this room. */
+  const socketsFor = (room, playerId) => {
+    const ids = rooms.socketIdsFor(room, playerId);
+    const live = [];
+    for (const id of ids) {
+      const socket = io.sockets.sockets.get(id);
+      if (socket) live.push(socket);
+    }
+    return live;
+  };
+
+  const emitPrivate = (room, playerId, event, payload) => {
+    let sent = 0;
+    for (const socket of socketsFor(room, playerId)) {
+      socket.emit(event, payload);
+      sent += 1;
+    }
+    return sent;
+  };
+
+  /**
+   * Recalculate for every player and deliver each their own figure.
+   *
+   * Fire-and-forget by design: the public `room:state` broadcast must not wait
+   * for simulations. The engine is responsible for staleness and for telling
+   * players when a calculation fails.
+   */
+  const recalculate = (room) => {
+    if (!probability) return null;
+    const game = room.game;
+    if (game.status !== STATUS.ACTIVE && game.status !== STATUS.COMPLETED) return null;
+
+    return Promise.resolve(
+      probability.onAcceptedMove({
+      roomCode: room.code,
+      game,
+      stateVersion: game.turnRevision,
+        deliver: (playerId, payload) => {
+          // Validate before emitting: a malformed payload never reaches a client.
+          if (!isValidPayload(payload)) {
+            emitPrivate(room, playerId, 'probability:unavailable', {
+              gameId: game.gameId,
+              stateVersion: game.turnRevision,
+              reason: 'invalid_result',
+              message: 'Win probability could not be calculated for this move.',
+            });
+            return;
+          }
+          emitPrivate(room, playerId, 'probability:update', payload);
+        },
+        deliverUnavailable: (playerId, reason) => {
+          emitPrivate(room, playerId, 'probability:unavailable', {
+            gameId: game.gameId,
+            stateVersion: game.turnRevision,
+            reason: 'calculation_failed',
+            message: 'Win probability could not be calculated for this move.',
+            detail: reason,
+          });
+        },
+      }),
+    ).catch((error) => {
+      // eslint-disable-next-line no-console
+      console.error('[probability] calculation failed:', error?.message);
+    });
+  };
+
+  /**
+   * Resolve the authenticated seat for a socket.
+   * socket.data is server-written in bindSocket; nothing here reads a
+   * client-supplied player id.
+   */
+  const seatOf = (socket) => {
+    const data = socket.data ?? {};
+    if (!data.roomCode || !data.playerId) return null;
+    const room = rooms.store.get(data.roomCode);
+    if (!room) return null;
+    const seat = room.sessions.get(data.playerId);
+    if (!seat) return null;
+    return { room, seat, playerId: data.playerId };
   };
 
   const ack = (callback, payload) => {
@@ -56,6 +150,9 @@ export function registerSocketHandlers(io, rooms) {
         );
         socket.join(room.code);
         rooms.joinChannel(room, socket);
+        // Server-side identity for the private channel. Never client-supplied.
+        socket.data.roomCode = room.code;
+        socket.data.playerId = playerId;
         broadcastRoom(room);
         return {
           roomCode: room.code,
@@ -77,7 +174,15 @@ export function registerSocketHandlers(io, rooms) {
         });
         socket.join(room.code);
         rooms.joinChannel(room, socket);
+        // Server-side identity for the private channel. Never client-supplied.
+        socket.data.roomCode = room.code;
+        socket.data.playerId = playerId;
         broadcastRoom(room);
+        // Reauthorise this socket for its own probability, and nothing else.
+        if (probability) {
+          const stored = probability.lastResultFor(room.code, playerId);
+          if (stored) socket.emit('probability:update', stored);
+        }
         return { roomCode: room.code, playerId, sessionToken, state: rooms.snapshot(room) };
       }),
     );
@@ -94,7 +199,15 @@ export function registerSocketHandlers(io, rooms) {
         });
         socket.join(room.code);
         rooms.joinChannel(room, socket);
+        // Server-side identity for the private channel. Never client-supplied.
+        socket.data.roomCode = room.code;
+        socket.data.playerId = playerId;
         broadcastRoom(room);
+        // Reauthorise this socket for its own probability, and nothing else.
+        if (probability) {
+          const stored = probability.lastResultFor(room.code, playerId);
+          if (stored) socket.emit('probability:update', stored);
+        }
         return { roomCode: room.code, playerId, sessionToken, state: rooms.snapshot(room) };
       }),
     );
@@ -149,6 +262,7 @@ export function registerSocketHandlers(io, rooms) {
       guard(socket, ({ roomCode, playerId, sessionToken } = {}) => {
         const room = rooms.startGame({ roomCode, playerId, sessionToken });
         broadcastRoom(room);
+        recalculate(room);
         return { state: rooms.snapshot(room) };
       }),
     );
@@ -157,6 +271,7 @@ export function registerSocketHandlers(io, rooms) {
       'game:restart',
       guard(socket, ({ roomCode, playerId, sessionToken } = {}) => {
         const room = rooms.restartGame({ roomCode, playerId, sessionToken });
+        if (probability) probability.resetRoom(room.code);
         broadcastRoom(room);
         return { state: rooms.snapshot(room) };
       }),
@@ -173,8 +288,43 @@ export function registerSocketHandlers(io, rooms) {
           number,
           expectedRevision,
         });
+        // Public sync first (unchanged), then private probability per player.
         broadcastRoom(room);
+        recalculate(room);
         return { state: rooms.snapshot(room) };
+      }),
+    );
+
+    // ---- private probability -------------------------------------------
+    //
+    // Derives the recipient from server-side socket state. A payload naming
+    // another player, another room, or no seat at all is rejected. The response
+    // contains only the requester's own figure.
+    socket.on(
+      'probability:request',
+      guard(socket, () => {
+        if (!probability) {
+          throw new GameError(ERROR.INVALID_STATE, 'Win probability is not available.');
+        }
+        const seat = seatOf(socket);
+        if (!seat) {
+          throw new GameError(ERROR.NOT_A_PLAYER, 'You are not seated in a room.');
+        }
+        const { room, playerId } = seat;
+
+        const stored = probability.lastResultFor(room.code, playerId);
+        if (!stored) {
+          // Nothing valid yet: say so, do not invent a figure.
+          socket.emit('probability:unavailable', {
+            gameId: room.game.gameId,
+            stateVersion: room.game.turnRevision,
+            reason: 'not_calculated',
+            message: 'Win probability is still being calculated.',
+          });
+          return { pending: true };
+        }
+        socket.emit('probability:update', stored);
+        return { stateVersion: stored.stateVersion };
       }),
     );
 
@@ -187,6 +337,7 @@ export function registerSocketHandlers(io, rooms) {
         socket.leave(room.code);
         if (room.game.players.length === 0) {
           rooms.store.delete(room.code);
+          if (probability) probability.forgetRoom(room.code);
         } else {
           broadcastRoom(room);
         }
@@ -223,6 +374,7 @@ export function registerSocketHandlers(io, rooms) {
 
   // Expire idle rooms and tell anyone still listening.
   rooms.startSweeper(undefined, (room) => {
+    if (probability) probability.forgetRoom(room.code);
     io.to(room.code).emit('room:expired', {
       message: 'This room was closed after a period of inactivity.',
     });
